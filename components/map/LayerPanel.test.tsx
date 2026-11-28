@@ -15,6 +15,7 @@ import {
 } from './config';
 import type { PairSummary } from './stats';
 import { sampleMeasures } from './test-fixtures';
+import type { HelpTopic } from './HelpPanel';
 import LayerPanel from './LayerPanel';
 
 const allOff = { health: false, tri: false };
@@ -36,6 +37,7 @@ function renderPanel(
     pairSummary: PairSummary | null;
     onOpenScan: () => void;
     scanReady: boolean;
+    onOpenHelp: (topic: HelpTopic) => void;
   }> = {}
 ) {
   return render(
@@ -54,6 +56,7 @@ function renderPanel(
       pairSummary={props.pairSummary === undefined ? null : props.pairSummary}
       onOpenScan={props.onOpenScan ?? (() => {})}
       scanReady={props.scanReady ?? true}
+      onOpenHelp={props.onOpenHelp}
     />
   );
 }
@@ -279,5 +282,34 @@ describe('LayerPanel research tools', () => {
     renderPanel({ onOpenScan, scanReady: true });
     await user.click(screen.getByRole('button', { name: `${OPEN_SCAN_LABEL}…` }));
     expect(onOpenScan).toHaveBeenCalled();
+  });
+
+  it('opens the help panel from the Help button and from the ⓘ beside the measure picker', async () => {
+    const user = userEvent.setup();
+    const onOpenHelp = vi.fn();
+    renderPanel({ onOpenHelp, visible: { health: true, tri: false }, measureId: 'CASTHMA' });
+
+    await user.click(screen.getByRole('button', { name: 'Help' }));
+    expect(onOpenHelp).toHaveBeenLastCalledWith({ section: 'measures' });
+
+    await user.click(screen.getByRole('button', { name: 'About Current Asthma' }));
+    expect(onOpenHelp).toHaveBeenLastCalledWith({ section: 'measures', measureId: 'CASTHMA' });
+  });
+
+  it('shows an ⓘ for both measures in two-measure mode', () => {
+    renderPanel({
+      onOpenHelp: () => {},
+      visible: { health: true, tri: false },
+      countyMode: 'pair',
+      pair: { xId: 'TRI_AIR_LBS', yId: 'CASTHMA' },
+    });
+    expect(screen.getByRole('button', { name: 'About Current Asthma' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^About Toxic Air Releases/ })).toBeInTheDocument();
+  });
+
+  it('shows no help buttons when help is not available', () => {
+    renderPanel({ visible: { health: true, tri: false } });
+    expect(screen.queryByRole('button', { name: 'Help' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^About / })).not.toBeInTheDocument();
   });
 });

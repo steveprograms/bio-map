@@ -33,6 +33,7 @@ import { TRI_POINTS_LAYER_ID } from './layers/tri';
 import { triPopupHtml } from './popup';
 import { summarizePair } from './stats';
 import CompareTable from './CompareTable';
+import HelpPanel, { type HelpTopic } from './HelpPanel';
 import LayerPanel from './LayerPanel';
 import ScanPanel from './ScanPanel';
 import { focusChoices } from './scan';
@@ -93,6 +94,9 @@ export default function MapView() {
   const [scanFocus, setScanFocus] = useState<Record<ScanKind, string>>(DEFAULT_SCAN_FOCUS);
   const [scanAdjust, setScanAdjust] = useState<string[]>([]); // covariates to adjust for
   const [scanSpatial, setScanSpatial] = useState(true); // correct for spatial autocorrelation
+
+  // The help panel: closed (null) or open at a topic, such as one measure's card
+  const [helpTopic, setHelpTopic] = useState<HelpTopic | null>(null);
 
   // Thirds, counts, and correlation for the two-measure map (recomputed when the pair changes)
   const pairSummary = useMemo(
@@ -312,6 +316,7 @@ export default function MapView() {
           setScanOpen(true);
         }}
         scanReady={countyIndex !== null && measures.length > 0}
+        onOpenHelp={setHelpTopic}
       />
       <SelectionPanel
         selected={selected}
@@ -346,6 +351,15 @@ export default function MapView() {
           onSpatialCorrectionChange={setScanSpatial}
           onMapPair={mapScanPair}
           onClose={() => setScanOpen(false)}
+        />
+      )}
+      {helpTopic && (
+        <HelpPanel
+          topic={helpTopic}
+          measures={measures}
+          onTopicChange={setHelpTopic}
+          onClose={() => setHelpTopic(null)}
+          onShowOnMap={showMeasure}
         />
       )}
     </div>

@@ -1,7 +1,7 @@
 'use client';
 
 // The checkbox panel and legends. Pure React (no map code), so it's easy to unit test.
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   COUNTY_MODE_LABELS,
   HEAT_COLORS,
@@ -24,6 +24,8 @@ import {
 } from './config';
 import { colorRange, measureStops } from './expressions';
 import { HATCH_CSS } from './hatchPattern';
+import type { HelpTopic } from './HelpPanel';
+import { infoFor } from './measureInfo';
 import { cellOf, type PairSummary } from './stats';
 
 interface LayerPanelProps {
@@ -41,6 +43,7 @@ interface LayerPanelProps {
   pairSummary: PairSummary | null;
   onOpenScan: () => void;
   scanReady: boolean; // false until the county data has loaded
+  onOpenHelp?: (topic: HelpTopic) => void; // opens the help panel; without it, no help buttons are shown
 }
 
 const panelStyle: CSSProperties = {
@@ -64,6 +67,15 @@ const rangeLabels: CSSProperties = { display: 'flex', justifyContent: 'space-bet
 const legendNote: CSSProperties = { fontSize: 10, color: '#64748b', marginTop: 6, lineHeight: 1.3 };
 const selectStyle: CSSProperties = { width: '100%', fontSize: 12, padding: '3px 4px', marginBottom: 8 };
 const pickerLabel: CSSProperties = { fontSize: 11, color: '#475569', marginBottom: 2 };
+const infoButtonStyle: CSSProperties = {
+  border: 'none',
+  background: 'none',
+  padding: '0 2px',
+  color: '#1d4ed8',
+  fontSize: 15,
+  lineHeight: 1.2,
+  cursor: 'pointer',
+};
 
 const gradient = (stops: [number, string][]) =>
   `linear-gradient(to right, ${stops.map(([, color]) => color).join(', ')})`;
@@ -73,7 +85,18 @@ export default function LayerPanel(props: LayerPanelProps) {
 
   return (
     <div role="region" aria-label="Map layers" style={panelStyle}>
-      <div style={{ fontWeight: 600, marginBottom: 6 }}>Layers</div>
+      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}>
+        <span style={{ fontWeight: 600 }}>Layers</span>
+        {props.onOpenHelp && (
+          <button
+            type="button"
+            onClick={() => props.onOpenHelp?.({ section: 'measures' })}
+            style={{ marginLeft: 'auto', fontSize: 12, padding: '1px 8px', borderRadius: 4, border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer' }}
+          >
+            Help
+          </button>
+        )}
+      </div>
 
       <label style={checkboxRow}>
         <input type="checkbox" checked={visible.health} onChange={() => onToggle('health')} />
@@ -176,6 +199,35 @@ function MeasureSelect({
   );
 }
 
+// A measure picker with an ⓘ button beside it that opens the measure's help card. Hovering the
+// button shows a one-line summary of the measure.
+function PickerRow({
+  measure,
+  onOpenHelp,
+  children,
+}: {
+  measure: Measure | undefined;
+  onOpenHelp?: (topic: HelpTopic) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
+      {measure && onOpenHelp && (
+        <button
+          type="button"
+          aria-label={`About ${measure.short}`}
+          title={infoFor(measure, 0).summary}
+          onClick={() => onOpenHelp({ section: 'measures', measureId: measure.id })}
+          style={infoButtonStyle}
+        >
+          ⓘ
+        </button>
+      )}
+    </div>
+  );
+}
+
 function NoDataRow({ label }: { label: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, marginTop: 6 }}>
@@ -185,7 +237,7 @@ function NoDataRow({ label }: { label: string }) {
   );
 }
 
-function SingleLegend({ measures, measureId, onMeasureChange }: LayerPanelProps) {
+function SingleLegend({ measures, measureId, onMeasureChange, onOpenHelp }: LayerPanelProps) {
   const measure = measures.find((m) => m.id === measureId);
   if (!measure) return <div style={legendNote}>Loading measures…</div>;
 
@@ -197,7 +249,9 @@ function SingleLegend({ measures, measureId, onMeasureChange }: LayerPanelProps)
 
   return (
     <div>
-      <MeasureSelect label={MEASURE_PICKER_LABEL} measures={measures} value={measureId} onChange={onMeasureChange} />
+      <PickerRow measure={measure} onOpenHelp={onOpenHelp}>
+        <MeasureSelect label={MEASURE_PICKER_LABEL} measures={measures} value={measureId} onChange={onMeasureChange} />
+      </PickerRow>
       <div style={{ height: 10, borderRadius: 2, background: gradient(stops) }} />
       <div style={rangeLabels}>
         <span>{low}</span>
@@ -212,7 +266,7 @@ function SingleLegend({ measures, measureId, onMeasureChange }: LayerPanelProps)
   );
 }
 
-function PairLegend({ measures, pair, onPairChange, pairCell, onPairCellChange, pairSummary }: LayerPanelProps) {
+function PairLegend({ measures, pair, onPairChange, pairCell, onPairCellChange, pairSummary, onOpenHelp }: LayerPanelProps) {
   const x = measures.find((m) => m.id === pair.xId);
   const y = measures.find((m) => m.id === pair.yId);
   if (!x || !y) return <div style={legendNote}>Loading measures…</div>;
@@ -222,21 +276,25 @@ function PairLegend({ measures, pair, onPairChange, pairCell, onPairCellChange, 
   return (
     <div>
       <div style={pickerLabel}>Up (usually an outcome)</div>
-      <MeasureSelect
-        label={PAIR_PICKER_LABELS.y}
-        measures={measures}
-        value={pair.yId}
-        onChange={(yId) => onPairChange({ ...pair, yId })}
-        preferRole="outcome"
-      />
+      <PickerRow measure={y} onOpenHelp={onOpenHelp}>
+        <MeasureSelect
+          label={PAIR_PICKER_LABELS.y}
+          measures={measures}
+          value={pair.yId}
+          onChange={(yId) => onPairChange({ ...pair, yId })}
+          preferRole="outcome"
+        />
+      </PickerRow>
       <div style={pickerLabel}>Across (usually an exposure)</div>
-      <MeasureSelect
-        label={PAIR_PICKER_LABELS.x}
-        measures={measures}
-        value={pair.xId}
-        onChange={(xId) => onPairChange({ ...pair, xId })}
-        preferRole="exposure"
-      />
+      <PickerRow measure={x} onOpenHelp={onOpenHelp}>
+        <MeasureSelect
+          label={PAIR_PICKER_LABELS.x}
+          measures={measures}
+          value={pair.xId}
+          onChange={(xId) => onPairChange({ ...pair, xId })}
+          preferRole="exposure"
+        />
+      </PickerRow>
 
       <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', marginTop: 4 }}>
         <div
