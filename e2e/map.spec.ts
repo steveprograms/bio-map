@@ -183,6 +183,20 @@ test('picking a different health measure recolors the map', async ({ page }) => 
   await expect.poll(fillColor).toContain(`"${other}"`);
 });
 
+test('the ⓘ beside the measure picker opens its help card, which can be closed', async ({ page }) => {
+  await openLoadedMap(page);
+  await page.getByLabel(LAYER_LABELS.health, { exact: true }).check();
+  await page.getByLabel(MEASURE_PICKER_LABEL, { exact: true }).selectOption('NRI_HEAT_FREQ');
+
+  await page.getByRole('button', { name: 'About Heat Waves' }).click();
+  const help = page.getByRole('complementary', { name: 'Help' });
+  await expect(help.getByRole('heading', { name: 'Heat Waves' })).toBeVisible();
+  await expect(help.getByText('Keep in mind')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+});
+
 test('two-measure mode colors counties by both measures and can show one legend square alone', async ({ page }) => {
   await openLoadedMap(page);
   await page.getByLabel(LAYER_LABELS.health, { exact: true }).check();
