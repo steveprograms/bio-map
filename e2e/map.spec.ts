@@ -253,3 +253,25 @@ test('a scan lists results, and clicking one shows that pair on the two-measure 
   expect(fillColor).toContain('"CASTHMA"');
   expect(topName).toBeTruthy();
 });
+
+test('the scan opens help beside it, at the part an ⓘ points to', async ({ page }) => {
+  await openLoadedMap(page);
+  await page.getByRole('button', { name: `${OPEN_SCAN_LABEL}…` }).click();
+  const dialog = page.getByRole('dialog', { name: 'Scan for associations' });
+  await expect(dialog.getByRole('table', { name: 'Scan results' })).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'About q' }).click();
+  const help = page.getByRole('complementary', { name: 'Help' });
+  await expect(help.getByRole('heading', { name: 'q: false discovery rate' })).toBeFocused();
+
+  // The scan stays open beside the help panel, not underneath it
+  await expect(dialog).toBeVisible();
+  const helpBox = await help.boundingBox();
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox!.x + dialogBox!.width).toBeLessThanOrEqual(helpBox!.x + 1);
+
+  // Escape closes help first, then the scan
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+});

@@ -65,7 +65,18 @@ const panelStyle: CSSProperties = {
 const checkboxRow: CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' };
 const rangeLabels: CSSProperties = { display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 2 };
 const legendNote: CSSProperties = { fontSize: 10, color: '#64748b', marginTop: 6, lineHeight: 1.3 };
-const selectStyle: CSSProperties = { width: '100%', fontSize: 12, padding: '3px 4px', marginBottom: 8 };
+// A visible outline, so dropdowns read as controls before they're clicked
+const selectStyle: CSSProperties = {
+  width: '100%',
+  fontSize: 12,
+  padding: '3px 4px',
+  marginBottom: 8,
+  border: '1px solid #94a3b8',
+  borderRadius: 4,
+  background: 'white',
+  color: '#1e293b',
+  cursor: 'pointer',
+};
 const pickerLabel: CSSProperties = { fontSize: 11, color: '#475569', marginBottom: 2 };
 const infoButtonStyle: CSSProperties = {
   border: 'none',

@@ -351,6 +351,8 @@ export default function MapView() {
           onSpatialCorrectionChange={setScanSpatial}
           onMapPair={mapScanPair}
           onClose={() => setScanOpen(false)}
+          onOpenHelp={setHelpTopic}
+          helpOpen={helpTopic !== null}
         />
       )}
       {helpTopic && (
