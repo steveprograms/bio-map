@@ -1,23 +1,31 @@
 'use client';
 
-// The help panel: opens on the right, beside the map (the map stays usable). Three sections:
-// measures (a searchable list, and a card for each measure), using the map, and methods.
+// The help panel: opens on the right, beside the map (the map stays usable). Four sections:
+// measures (a searchable list, and a card for each measure), using the map, reading a scan, and methods.
 // Pure React (no map code), so it's easy to unit test.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { ROLE_COLORS, ROLE_LABELS, formatValue, type Measure } from './config';
 import { TAG_DESCRIPTIONS, TAG_LABELS, infoFor, searchText } from './measureInfo';
 
-export type HelpSection = 'measures' | 'map' | 'methods';
+export type HelpSection = 'measures' | 'map' | 'scans' | 'methods';
+
+// Places in the scans section that an ⓘ can open the panel at
+export type ScanHelpAnchor = 'plot' | 'r' | 'ci' | 'rawR' | 'counties' | 'q' | 'adjust' | 'spatial' | 'cautions';
+
 export interface HelpTopic {
   section: HelpSection;
   measureId?: string; // in the measures section: the measure whose card is open
+  anchor?: ScanHelpAnchor; // in the scans section: the part to jump to
 }
 
 export const HELP_SECTION_LABELS: Record<HelpSection, string> = {
   measures: 'Measures',
   map: 'Using the map',
+  scans: 'Scans',
   methods: 'Methods',
 };
+
+const anchorId = (anchor: ScanHelpAnchor) => `help-scan-${anchor}`;
 
 interface HelpPanelProps {
   topic: HelpTopic;
@@ -76,16 +84,22 @@ const muted: CSSProperties = { color: '#64748b', fontSize: 12 };
 
 export default function HelpPanel({ topic, measures, onTopicChange, onClose, onShowOnMap }: HelpPanelProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const measure = topic.measureId ? measures.find((m) => m.id === topic.measureId) : undefined;
 
-  // Move focus to the heading whenever the panel opens or changes topic, so keyboard and screen reader
-  // users land on the new content
+  // Move focus to the heading (or the part asked for) whenever the panel opens or changes topic, so
+  // keyboard and screen reader users land on the new content
   useEffect(() => {
-    headingRef.current?.focus();
-  }, [topic.section, topic.measureId]);
+    const target = topic.anchor
+      ? panelRef.current?.querySelector<HTMLElement>(`#${anchorId(topic.anchor)}`)
+      : headingRef.current;
+    target?.focus();
+    target?.scrollIntoView?.({ block: 'start' });
+  }, [topic.section, topic.measureId, topic.anchor]);
 
   return (
     <aside
+      ref={panelRef}
       role="complementary"
       aria-label="Help"
       style={panelStyle}
@@ -143,7 +157,10 @@ export default function HelpPanel({ topic, measures, onTopicChange, onClose, onS
           onOpenMeasure={(id) => onTopicChange({ section: 'measures', measureId: id })}
         />
       )}
-      {topic.section === 'map' && <MapHelp headingRef={headingRef} />}
+      {topic.section === 'map' && (
+        <MapHelp headingRef={headingRef} onOpenScans={() => onTopicChange({ section: 'scans' })} />
+      )}
+      {topic.section === 'scans' && <ScanHelp headingRef={headingRef} />}
       {topic.section === 'methods' && <MethodsHelp headingRef={headingRef} />}
     </aside>
   );
@@ -300,7 +317,7 @@ function MeasureList({
   );
 }
 
-function MapHelp({ headingRef }: { headingRef: HeadingRef }) {
+function MapHelp({ headingRef, onOpenScans }: { headingRef: HeadingRef; onOpenScans: () => void }) {
   return (
     <div>
       <Heading headingRef={headingRef}>Using the map</Heading>
@@ -323,8 +340,114 @@ function MapHelp({ headingRef }: { headingRef: HeadingRef }) {
       <div style={sectionHeading}>Scans</div>
       <p style={{ margin: '2px 0' }}>
         A scan tests one outcome or exposure against many measures at once and lists the strongest associations.
-        It’s a way to find pairs worth a closer look, not proof of a link.
+        It’s a way to find pairs worth a closer look, not proof of a link.{' '}
+        <button type="button" style={linkButton} onClick={onOpenScans}>
+          Reading a scan
+        </button>
       </p>
+    </div>
+  );
+}
+
+// A heading an ⓘ can jump to
+function ScanHeading({ anchor, children }: { anchor: ScanHelpAnchor; children: ReactNode }) {
+  return (
+    <h3 id={anchorId(anchor)} tabIndex={-1} style={{ ...sectionHeading, fontSize: 13, color: '#1e293b', outline: 'none' }}>
+      {children}
+    </h3>
+  );
+}
+const para: CSSProperties = { margin: '2px 0' };
+
+function ScanHelp({ headingRef }: { headingRef: HeadingRef }) {
+  return (
+    <div>
+      <Heading headingRef={headingRef}>Reading a scan</Heading>
+      <p style={para}>
+        A scan takes one measure (an outcome such as asthma, or an exposure such as wildfire smoke) and tests it
+        against many others at once, across all counties with data for both. It finds pairs worth a closer look; it
+        doesn’t show that one thing causes another.
+      </p>
+
+      <ScanHeading anchor="plot">The plot</ScanHeading>
+      <p style={para}>
+        Each point is one measure. Left to right is the correlation (r): points to the right go up together with
+        the chosen measure, points to the left go the opposite way. Higher points have stronger evidence (smaller
+        q). Points above the dashed line have q below 0.05; faded points are below it. Colors show each
+        measure’s role. A triangle at the top means the evidence is too strong to fit on the chart. Click a point
+        to see that pair on the map.
+      </p>
+
+      <ScanHeading anchor="r">r: correlation</ScanHeading>
+      <p style={para}>
+        How consistently two measures rise and fall together across counties, from −1 to 1. It’s a Spearman
+        correlation: counties are ranked on each measure and the ranks are compared, so a few extreme counties
+        can’t dominate. As a rough guide, about 0.1 is small, 0.3 moderate and 0.5 large. A negative r means one
+        is higher where the other is lower. r shows how consistent a pattern is, not how big the difference is in
+        real units.
+      </p>
+
+      <ScanHeading anchor="ci">95% CI: confidence interval</ScanHeading>
+      <p style={para}>
+        The range of r values the data are consistent with. A narrow range means r is pinned down well; a range
+        that crosses 0 means the direction isn’t certain. With the spatial correction on, it uses the effective
+        number of counties, so it’s wider.
+      </p>
+
+      <ScanHeading anchor="rawR">Unadjusted r</ScanHeading>
+      <p style={para}>
+        Shown when you adjust for covariates: the correlation before adjusting. If r shrinks a lot after
+        adjusting, much of the pattern was explained by the covariates. If it holds up, it isn’t explained by them
+        (though it could still be explained by something not included).
+      </p>
+
+      <ScanHeading anchor="counties">Counties and eff.</ScanHeading>
+      <p style={para}>
+        Counties is how many counties have a value for every measure in that test. Measures covering fewer
+        counties (for example, rare cancers or lower-48-only data) give less certain results. With the spatial
+        correction on, eff. is the effective number of counties: nearby counties resemble each other, so they
+        carry less independent information than their count suggests.
+      </p>
+
+      <ScanHeading anchor="q">q: false discovery rate</ScanHeading>
+      <p style={para}>
+        A scan runs many tests at once, so some will look strong by chance. q accounts for that (the
+        Benjamini–Hochberg method): among all results with q below 0.05, about 5% are expected to be false
+        alarms. Smaller is stronger evidence, but with thousands of counties even tiny correlations can get very
+        small q, so look at r too.
+      </p>
+
+      <ScanHeading anchor="adjust">Adjust for</ScanHeading>
+      <p style={para}>
+        Adjusting removes what chosen covariates explain before comparing (a partial correlation). It helps when
+        something else, such as poverty or smoking, drives both measures. The suggested set (poverty, smoking, age
+        65 and older) covers common drivers of health differences between counties. Don’t adjust for something
+        the exposure itself causes (a step on the way to the outcome): that can hide a real effect.
+      </p>
+
+      <ScanHeading anchor="spatial">Correct for spatial autocorrelation</ScanHeading>
+      <p style={para}>
+        Nearby counties tend to be alike, in both exposures and health. Without a correction, the scan treats every
+        county as independent evidence, which makes q far too small. The correction (Dutilleul’s modified t-test)
+        works out an effective number of counties from how alike neighbors are, and uses it for p, q and the
+        confidence interval. It’s on by default; it takes a moment to finish, and until then uncorrected results
+        are shown. It’s approximate, so treat q near 0.05 with care.
+      </p>
+
+      <ScanHeading anchor="cautions">Cautions</ScanHeading>
+      <ul style={{ margin: 0, paddingLeft: 18 }}>
+        <li>Going together is not the same as causing. Other differences between counties can explain a pattern.</li>
+        <li>A county-level pattern may not hold for individual people living there (the ecological fallacy).</li>
+        <li>
+          Many health measures (CDC PLACES) are modeled partly from demographics, so some correlate with
+          demographic measures by construction.
+        </li>
+        <li>
+          Measures come from different years (2019 to 2024), and some health effects, such as cancer, take years to
+          develop.
+        </li>
+        <li>The map of a pair always shows the unadjusted values, even when the scan was adjusted.</li>
+      </ul>
     </div>
   );
 }

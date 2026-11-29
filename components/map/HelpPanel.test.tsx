@@ -105,4 +105,17 @@ describe('HelpPanel', () => {
     await user.keyboard('{Escape}');
     expect(props.onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('opens "Reading a scan" at the part an ⓘ asked for', () => {
+    renderHelp({ section: 'scans', anchor: 'q' });
+    expect(screen.getByRole('heading', { name: 'Reading a scan' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'q: false discovery rate' })).toHaveFocus();
+  });
+
+  it('links from Using the map to Reading a scan', async () => {
+    const user = userEvent.setup();
+    const props = renderHelp({ section: 'map' });
+    await user.click(screen.getByRole('button', { name: 'Reading a scan' }));
+    expect(props.onTopicChange).toHaveBeenLastCalledWith({ section: 'scans' });
+  });
 });

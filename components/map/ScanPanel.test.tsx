@@ -89,9 +89,42 @@ describe('ScanPanel', () => {
     expect(screen.getByLabelText(SCAN_FOCUS_LABELS.exposure)).toHaveValue('TRI_AIR_LBS');
   });
 
-  it('explains its cautions', () => {
+  it('warns when the spatial correction is off, and keeps the cautions short', () => {
+    renderScan(); // the made-up counties have no outlines, so the correction can't run
+    expect(screen.getByText(/Without the spatial correction, q-values are far too small/)).toBeInTheDocument();
+    expect(screen.getByText(/Associations between counties, not people/)).toBeInTheDocument();
+  });
+
+  it('opens help at the matching part from each ⓘ and the footer buttons', async () => {
+    const user = userEvent.setup();
+    const onOpenHelp = vi.fn();
+    renderScan({ onOpenHelp, adjustFor: ['CSMOKING'] });
+
+    const cases: [string, string | undefined][] = [
+      ['About the spatial correction', 'spatial'],
+      ['About adjusting for covariates', 'adjust'],
+      ['About r and its confidence interval', 'r'],
+      ['About unadjusted r', 'rawR'],
+      ['About counties and eff.', 'counties'],
+      ['About q', 'q'],
+      ['How to read this', undefined],
+      ['Cautions', 'cautions'],
+    ];
+    for (const [name, anchor] of cases) {
+      await user.click(screen.getByRole('button', { name }));
+      expect(onOpenHelp).toHaveBeenLastCalledWith(anchor ? { section: 'scans', anchor } : { section: 'scans' });
+    }
+  });
+
+  it('shows no help buttons when help is not available', () => {
     renderScan();
-    expect(screen.getByText(/nearby counties resemble each other \(spatial autocorrelation\)/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^About / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'How to read this' })).not.toBeInTheDocument();
+  });
+
+  it('stays usable beside the help panel', () => {
+    renderScan({ onOpenHelp: () => {}, helpOpen: true });
+    expect(screen.getByRole('dialog', { name: 'Scan for associations' })).toHaveAttribute('aria-modal', 'false');
   });
 
   it('closes with the Close button or Escape', async () => {

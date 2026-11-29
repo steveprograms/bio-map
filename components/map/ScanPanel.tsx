@@ -20,6 +20,7 @@ import { placeLabels } from './labelPlacement';
 import { adjustmentChoices, focusChoices, pairForResult, runScan, scanSteps, type ScanResult, type ScanRow } from './scan';
 import { buildSpatialPairs, type SpatialPairs } from './spatial';
 import { formatLog10P } from './stats';
+import type { HelpTopic, ScanHelpAnchor } from './HelpPanel';
 
 interface ScanPanelProps {
   index: CountyIndex;
@@ -34,6 +35,8 @@ interface ScanPanelProps {
   onSpatialCorrectionChange: (on: boolean) => void;
   onMapPair: (pair: Pair) => void; // show a result on the two-measure map
   onClose: () => void;
+  onOpenHelp?: (topic: HelpTopic) => void; // opens the help panel; without it, no help buttons are shown
+  helpOpen?: boolean; // the help panel is open: make room for it on the right
 }
 
 type SortKey = 'measure' | 'r' | 'rawR' | 'n' | 'q';
@@ -142,6 +145,55 @@ const toggleStyle = (active: boolean, first: boolean): CSSProperties => ({
   cursor: 'pointer',
 });
 
+// Room the help panel takes on the right of the map (its width, plus its margin and the zoom buttons)
+const HELP_PANEL_SPACE = 330 + 52 + 12;
+
+// A visible outline, so the dropdown reads as a control before it's clicked
+const selectOutline: CSSProperties = {
+  border: '1px solid #94a3b8',
+  borderRadius: 4,
+  background: 'white',
+  color: '#1e293b',
+  cursor: 'pointer',
+};
+
+const infoButtonStyle: CSSProperties = {
+  border: 'none',
+  background: 'none',
+  padding: '0 2px',
+  color: '#1d4ed8',
+  fontSize: 13,
+  lineHeight: 1,
+  cursor: 'pointer',
+  fontWeight: 400,
+};
+
+// ⓘ that opens the help panel at one part of "Reading a scan"
+function InfoButton({
+  anchor,
+  label,
+  summary,
+  onOpenHelp,
+}: {
+  anchor: ScanHelpAnchor;
+  label: string;
+  summary: string;
+  onOpenHelp?: (topic: HelpTopic) => void;
+}) {
+  if (!onOpenHelp) return null;
+  return (
+    <button
+      type="button"
+      aria-label={`About ${label}`}
+      title={summary}
+      onClick={() => onOpenHelp({ section: 'scans', anchor })}
+      style={infoButtonStyle}
+    >
+      ⓘ
+    </button>
+  );
+}
+
 const cellStyle: CSSProperties = { padding: '4px 8px', borderBottom: '1px solid #f1f5f9', fontSize: 12 };
 const noteStyle: CSSProperties = { fontSize: 11, color: '#64748b', lineHeight: 1.4 };
 
@@ -161,6 +213,8 @@ export default function ScanPanel({
   onSpatialCorrectionChange,
   onMapPair,
   onClose,
+  onOpenHelp,
+  helpOpen = false,
 }: ScanPanelProps) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [choosingAdjustment, setChoosingAdjustment] = useState(false);
@@ -190,10 +244,10 @@ export default function ScanPanel({
   const counties = result && result.rows.length > 0 ? Math.max(...result.rows.map((row) => row.n)) : 0;
 
   return (
-    <div style={overlayStyle} onClick={onClose}>
+    <div style={{ ...overlayStyle, paddingRight: helpOpen ? HELP_PANEL_SPACE : 24 }} onClick={onClose}>
       <div
         role="dialog"
-        aria-modal="true"
+        aria-modal={!helpOpen}
         aria-label="Scan for associations"
         style={dialogStyle}
         onClick={(e) => e.stopPropagation()}
@@ -221,7 +275,7 @@ export default function ScanPanel({
             aria-label={SCAN_FOCUS_LABELS[kind]}
             value={focusId}
             onChange={(e) => onFocusChange(e.target.value)}
-            style={{ fontSize: 12, padding: '3px 4px', minWidth: 220 }}
+            style={{ ...selectOutline, fontSize: 12, padding: '3px 4px', minWidth: 220 }}
           >
             {choices.map((m) => (
               <option key={m.id} value={m.id}>
@@ -244,6 +298,7 @@ export default function ScanPanel({
           open={choosingAdjustment}
           onOpenChange={setChoosingAdjustment}
           shortName={shortName}
+          onOpenHelp={onOpenHelp}
         />
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, marginBottom: 8 }}>
@@ -259,9 +314,12 @@ export default function ScanPanel({
             />
             Correct for spatial autocorrelation
           </label>
-          <span style={{ color: '#64748b' }}>
-            (Dutilleul&apos;s modified t-test: p and q use an effective number of counties)
-          </span>
+          <InfoButton
+            anchor="spatial"
+            label="the spatial correction"
+            summary="Nearby counties resemble each other. The correction counts them as less independent evidence, so q-values aren't too small."
+            onOpenHelp={onOpenHelp}
+          />
           {spatial.progress && (
             <span role="status" style={{ color: '#b45309' }}>
               Correcting…{' '}
@@ -291,6 +349,7 @@ export default function ScanPanel({
                 adjusted={adjusting}
                 spatial={result.spatial}
                 shortName={shortName}
+                onOpenHelp={onOpenHelp}
                 hovered={hovered}
                 onHover={setHovered}
                 onSelect={mapResult}
@@ -304,28 +363,46 @@ export default function ScanPanel({
             Not tested (too few counties with every value needed): {result.skipped.map((m) => m.short).join(', ')}.
           </div>
         )}
-        <div style={{ ...noteStyle, marginTop: 8, borderTop: '1px solid #e2e8f0', paddingTop: 8 }}>
-          <strong>How to read this.</strong> Each point is one measure&apos;s Spearman rank correlation with{' '}
-          {result?.focus.short ?? 'the chosen measure'}
-          {adjusting
-            ? ', adjusted for the chosen covariates (partial Spearman: ranks, with what the covariates explain removed by linear regression)'
-            : ''}
-          , across counties with every value needed. q is the Benjamini–Hochberg false discovery rate across this scan
-          {result?.spatial
-            ? '; p and q use an effective number of counties (“eff.” in the table) that accounts for nearby counties resembling each other (Dutilleul’s modified t-test, rank-based)'
-            : ''}
-          .
-          Click a point or a measure name to see the pair on the map (the map always shows the unadjusted pair).{' '}
-          <strong>Cautions:</strong>{' '}
-          {result?.spatial
-            ? 'the spatial correction is approximate, so treat q-values near the 0.05 line with care; '
-            : 'nearby counties resemble each other (spatial autocorrelation), so without the correction p- and q-values are far too small; '}
-          lean on the size of r (about 0.1 small, 0.3 moderate, 0.5 large).{' '}
-          {adjusting
-            ? 'Adjustment removes only what the chosen covariates capture, and adjusting for something on the causal path (a mediator) can hide a real effect. '
-            : 'Not adjusted for covariates; use “Adjust for” to account for likely confounders. '}
-          County patterns don&apos;t show individual risk (ecological fallacy), and PLACES estimates are modeled partly from
-          demographics, so some measures correlate by construction.
+        <div
+          style={{
+            ...noteStyle,
+            marginTop: 8,
+            borderTop: '1px solid #e2e8f0',
+            paddingTop: 8,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ flex: 1, minWidth: 240 }}>
+            Associations between counties, not people; going together isn&apos;t the same as causing.
+            {!result?.spatial && (
+              <strong style={{ color: '#b45309' }}>
+                {' '}
+                Without the spatial correction, q-values are far too small.
+              </strong>
+            )}
+            {adjusting && ' The map of a pair shows unadjusted values.'}
+          </span>
+          {onOpenHelp && (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenHelp({ section: 'scans' })}
+                style={{ fontSize: 12, padding: '2px 10px', borderRadius: 4, border: '1px solid #94a3b8', background: 'white', cursor: 'pointer' }}
+              >
+                How to read this
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenHelp({ section: 'scans', anchor: 'cautions' })}
+                style={{ fontSize: 12, padding: '2px 10px', borderRadius: 4, border: '1px solid #94a3b8', background: 'white', cursor: 'pointer' }}
+              >
+                Cautions
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -341,6 +418,7 @@ function AdjustmentControls({
   open,
   onOpenChange,
   shortName,
+  onOpenHelp,
 }: {
   measures: Measure[];
   adjustFor: string[];
@@ -348,6 +426,7 @@ function AdjustmentControls({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   shortName: (id: string) => string;
+  onOpenHelp?: (topic: HelpTopic) => void;
 }) {
   const choices = adjustmentChoices(measures);
   const categories = [...new Set(choices.map((m) => m.category))];
@@ -366,7 +445,15 @@ function AdjustmentControls({
   return (
     <div style={{ marginBottom: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
-        <span style={{ fontWeight: 600 }}>Adjust for:</span>
+        <span style={{ fontWeight: 600 }}>
+          Adjust for:
+          <InfoButton
+            anchor="adjust"
+            label="adjusting for covariates"
+            summary="Removes what the chosen measures explain before comparing, for things such as poverty that drive both."
+            onOpenHelp={onOpenHelp}
+          />
+        </span>
         <span style={{ color: '#475569' }}>
           {adjustFor.length === 0 ? 'nothing (unadjusted)' : adjustFor.map(shortName).join(', ')}
         </span>
@@ -614,12 +701,42 @@ function VolcanoPlot({
 
 // ---------- Table ----------
 
-const COLUMNS: { key: SortKey; label: string; align: 'left' | 'right'; adjustedOnly?: boolean }[] = [
+type ColumnHelp = { anchor: ScanHelpAnchor; label: string; summary: string };
+const COLUMNS: { key: SortKey; label: string; align: 'left' | 'right'; adjustedOnly?: boolean; help?: ColumnHelp }[] = [
   { key: 'measure', label: 'Measure', align: 'left' },
-  { key: 'r', label: 'r (95% CI)', align: 'right' },
-  { key: 'rawR', label: 'Unadjusted r', align: 'right', adjustedOnly: true },
-  { key: 'n', label: 'Counties', align: 'right' },
-  { key: 'q', label: 'q', align: 'right' },
+  {
+    key: 'r',
+    label: 'r (95% CI)',
+    align: 'right',
+    help: {
+      anchor: 'r',
+      label: 'r and its confidence interval',
+      summary: 'How consistently the two measures rise and fall together across counties, from −1 to 1, with its likely range.',
+    },
+  },
+  {
+    key: 'rawR',
+    label: 'Unadjusted r',
+    align: 'right',
+    adjustedOnly: true,
+    help: { anchor: 'rawR', label: 'unadjusted r', summary: 'The correlation before adjusting for the chosen covariates.' },
+  },
+  {
+    key: 'n',
+    label: 'Counties',
+    align: 'right',
+    help: {
+      anchor: 'counties',
+      label: 'counties and eff.',
+      summary: 'Counties with every value needed; eff. is how many independent counties they are worth.',
+    },
+  },
+  {
+    key: 'q',
+    label: 'q',
+    align: 'right',
+    help: { anchor: 'q', label: 'q', summary: 'Evidence after allowing for running many tests at once. Smaller is stronger; below 0.05 is the usual line.' },
+  },
 ];
 
 const compare: Record<SortKey, (a: ScanRow, b: ScanRow) => number> = {
@@ -639,11 +756,13 @@ function ResultsTable({
   hovered,
   onHover,
   onSelect,
+  onOpenHelp,
 }: {
   rows: ScanRow[];
   adjusted: boolean;
   spatial: boolean;
   shortName: (id: string) => string;
+  onOpenHelp?: (topic: HelpTopic) => void;
   hovered: string | null;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
@@ -676,6 +795,7 @@ function ResultsTable({
                 {col.label}
                 {sort.key === col.key ? (sort.ascending ? ' ▲' : ' ▼') : ''}
               </button>
+              {col.help && <InfoButton {...col.help} onOpenHelp={onOpenHelp} />}
             </th>
           ))}
         </tr>
