@@ -14,17 +14,6 @@ import {
   type MeasureRole,
   type Pair,
   type ScanKind,
-import {
-  ROLE_COLORS,
-  ROLE_LABELS,
-  SCAN_FDR,
-  SCAN_FOCUS_LABELS,
-  SCAN_KIND_LABELS,
-  SUGGESTED_ADJUSTMENT,
-  type Measure,
-  type MeasureRole,
-  type Pair,
-  type ScanKind,
   groupMeasures,
 } from './config';
 import type { CountyIndex } from './countyStats';
