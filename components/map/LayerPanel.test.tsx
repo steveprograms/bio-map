@@ -147,11 +147,16 @@ describe('LayerPanel health measure', () => {
     expect(screen.getByText(/on a log scale/)).toBeInTheDocument();
   });
 
-  it('groups measures by category in the picker', () => {
+  it('groups measures by role, then category, in the picker', () => {
     renderPanel({ visible: healthOn });
 
     const groups = document.querySelectorAll('optgroup');
-    expect([...groups].map((g) => g.label)).toEqual([...new Set(sampleMeasures.map((m) => m.category))]);
+    expect([...groups].map((g) => g.label)).toEqual([
+      'Outcomes · Health: Chronic conditions',
+      'Exposures · Environment: Toxic releases (TRI)',
+      'Covariates · Behaviors',
+      'Covariates · Social vulnerability: Overall',
+    ]);
   });
 
   it('says measures are loading before they arrive', () => {
