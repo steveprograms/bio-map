@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Measure } from './config';
-import { CATEGORY_INFO, MEASURE_INFO, infoFor, searchText } from './measureInfo';
+import { CATEGORY_INFO, HOW_MADE_TAGS, MEASURE_INFO, infoFor, searchText } from './measureInfo';
 import { sampleMeasures } from './test-fixtures';
 
 const measures = JSON.parse(
@@ -16,6 +16,21 @@ const categories = new Set(measures.map((m) => m.category));
 describe('measure details (measureInfo.ts)', () => {
   it('only describes measures that exist', () => {
     for (const id of Object.keys(MEASURE_INFO)) expect(ids, `MEASURE_INFO has ${id}`).toContain(id);
+  });
+
+  it('has shared notes, with a how-it-was-made tag, for every category', () => {
+    for (const category of categories) {
+      const info = CATEGORY_INFO[category];
+      expect(info, `CATEGORY_INFO is missing "${category}"`).toBeDefined();
+      expect(info.howMade, category).toBeTruthy();
+      expect(info.tags?.some((tag) => HOW_MADE_TAGS.includes(tag)), category).toBe(true);
+    }
+  });
+
+  it('marks lower-48-only measures from the data', () => {
+    const lower48 = measures.filter((m) => m.lower48).map((m) => m.id);
+    expect(lower48).toEqual(expect.arrayContaining(['SMOKE_DAYS', 'PEST_TOTAL']));
+    expect(lower48).not.toContain('CASTHMA');
   });
 
   it('only describes categories that exist', () => {
@@ -36,7 +51,7 @@ describe('measure details (measureInfo.ts)', () => {
   });
 
   it('describes every natural hazard measure', () => {
-    const hazards = measures.filter((m) => m.category === 'Environment: Natural Hazards');
+    const hazards = measures.filter((m) => m.category === 'Environment: Natural hazards');
     expect(hazards.length).toBeGreaterThan(0);
     for (const m of hazards) expect(MEASURE_INFO, m.id).toHaveProperty(m.id);
   });
@@ -47,7 +62,7 @@ describe('infoFor', () => {
     ...sampleMeasures[0],
     id: 'NRI_HEAT_FREQ',
     short: 'Heat Waves',
-    category: 'Environment: Natural Hazards',
+    category: 'Environment: Natural hazards',
     role: 'exposure',
     counties: 3202,
   };
@@ -56,14 +71,19 @@ describe('infoFor', () => {
     const info = infoFor(heat, 3222);
     expect(info.written).toBe(true);
     expect(info.caveats[0]).toBe(MEASURE_INFO.NRI_HEAT_FREQ.caveats![0]);
-    expect(info.caveats).toEqual(expect.arrayContaining(CATEGORY_INFO['Environment: Natural Hazards'].caveats!));
-    expect(info.sourceUrl).toBe(CATEGORY_INFO['Environment: Natural Hazards'].sourceUrl);
+    expect(info.caveats).toEqual(expect.arrayContaining(CATEGORY_INFO['Environment: Natural hazards'].caveats!));
+    expect(info.sourceUrl).toBe(CATEGORY_INFO['Environment: Natural hazards'].sourceUrl);
   });
 
   it("uses the measure's own tags in place of its category's", () => {
     const wildfire = { ...heat, id: 'NRI_WILDFIRE_FREQ' };
     expect(infoFor(heat, 3222).tags).toEqual(['recorded']);
     expect(infoFor(wildfire, 3222).tags).toEqual(['modeled']);
+  });
+
+  it('adds "Lower 48 only" when the data has no Alaska or Hawaii values', () => {
+    expect(infoFor({ ...heat, lower48: true }, 3222).tags).toContain('lower48');
+    expect(infoFor(heat, 3222).tags).not.toContain('lower48');
   });
 
   it('adds "Many missing" when more than a quarter of counties have no value', () => {

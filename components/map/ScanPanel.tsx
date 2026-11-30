@@ -14,6 +14,18 @@ import {
   type MeasureRole,
   type Pair,
   type ScanKind,
+import {
+  ROLE_COLORS,
+  ROLE_LABELS,
+  SCAN_FDR,
+  SCAN_FOCUS_LABELS,
+  SCAN_KIND_LABELS,
+  SUGGESTED_ADJUSTMENT,
+  type Measure,
+  type MeasureRole,
+  type Pair,
+  type ScanKind,
+  groupMeasures,
 } from './config';
 import type { CountyIndex } from './countyStats';
 import { placeLabels } from './labelPlacement';
@@ -277,10 +289,14 @@ export default function ScanPanel({
             onChange={(e) => onFocusChange(e.target.value)}
             style={{ ...selectOutline, fontSize: 12, padding: '3px 4px', minWidth: 220 }}
           >
-            {choices.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.short}
-              </option>
+            {groupMeasures(choices).map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.measures.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.short}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
           {result && (

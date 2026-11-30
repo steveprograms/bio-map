@@ -11,7 +11,7 @@ const heat: Measure = {
   id: 'NRI_HEAT_FREQ',
   name: 'Heat wave frequency',
   short: 'Heat Waves',
-  category: 'Environment: Natural Hazards',
+  category: 'Environment: Natural hazards',
   role: 'exposure',
   source: 'FEMA National Risk Index (December 2025)',
   valueType: 'Annualized frequency as FEMA defines it for heat waves',

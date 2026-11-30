@@ -208,9 +208,9 @@ describe('LayerPanel two measures', () => {
     renderPair();
 
     const firstGroup = (label: string) => screen.getByLabelText(label).querySelector('optgroup')?.label;
-    expect(firstGroup(PAIR_PICKER_LABELS.y)).toBe('Health Outcomes');
+    expect(firstGroup(PAIR_PICKER_LABELS.y)).toBe('Outcomes · Health: Chronic conditions');
     const exposure = sampleMeasures.find((m) => m.role === 'exposure')!;
-    expect(firstGroup(PAIR_PICKER_LABELS.x)).toBe(exposure.category);
+    expect(firstGroup(PAIR_PICKER_LABELS.x)).toBe(`Exposures · ${exposure.category}`);
   });
 
   it('reports a new pair when either picker changes', async () => {
