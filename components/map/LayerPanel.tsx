@@ -21,6 +21,7 @@ import {
   type Measure,
   type MeasureRole,
   type Pair,
+  groupMeasures,
 } from './config';
 import { colorRange, measureStops } from './expressions';
 import { HATCH_CSS } from './hatchPattern';
@@ -189,21 +190,15 @@ function MeasureSelect({
   onChange: (id: string) => void;
   preferRole?: MeasureRole;
 }) {
-  const roleOf = (category: string) => measures.find((m) => m.category === category)?.role;
-  const categories = [...new Set(measures.map((m) => m.category))].sort(
-    (a, b) => Number(roleOf(b) === preferRole) - Number(roleOf(a) === preferRole)
-  );
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} style={selectStyle}>
-      {categories.map((category) => (
-        <optgroup key={category} label={category}>
-          {measures
-            .filter((m) => m.category === category)
-            .map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.short}
-              </option>
-            ))}
+      {groupMeasures(measures, preferRole).map((group) => (
+        <optgroup key={group.label} label={group.label}>
+          {group.measures.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.short}
+            </option>
+          ))}
         </optgroup>
       ))}
     </select>

@@ -8,13 +8,25 @@
 import type { Measure } from './config';
 
 // Small labels that say how a measure was made or where it applies
-export type MeasureTag = 'counted' | 'recorded' | 'modeled' | 'survey' | 'reported' | 'lower48' | 'manyMissing';
+export type MeasureTag =
+  | 'counted'
+  | 'recorded'
+  | 'modeled'
+  | 'survey'
+  | 'census'
+  | 'reported'
+  | 'lower48'
+  | 'manyMissing';
+
+// Tags that say how a measure was made; the others (lower48, manyMissing) are about coverage
+export const HOW_MADE_TAGS: MeasureTag[] = ['counted', 'recorded', 'modeled', 'survey', 'census', 'reported'];
 
 export const TAG_LABELS: Record<MeasureTag, string> = {
   counted: 'Counted',
   recorded: 'Historical records',
   modeled: 'Modeled',
-  survey: 'Survey-based',
+  survey: 'Survey estimate',
+  census: 'Census survey',
   reported: 'Self-reported by facilities',
   lower48: 'Lower 48 only',
   manyMissing: 'Many missing',
@@ -24,7 +36,8 @@ export const TAG_DESCRIPTIONS: Record<MeasureTag, string> = {
   counted: 'Counted cases, such as diagnoses reported to cancer registries.',
   recorded: 'Averaged from records of past events.',
   modeled: 'Estimated by a statistical or computer model, not measured directly in each county.',
-  survey: 'Based on surveys of a sample of people, then estimated for each county.',
+  survey: 'Based on a health survey of a sample of people, then estimated for each county with a statistical model.',
+  census: "Estimated from the Census Bureau's American Community Survey of a sample of households.",
   reported: 'Amounts the facilities report about themselves.',
   lower48: 'Covers the lower 48 states only; Alaska and Hawaii show as no data.',
   manyMissing: 'More than a quarter of counties have no value.',
@@ -41,9 +54,103 @@ export interface MeasureInfo {
   related?: string[]; // ids of measures worth looking at alongside this one
 }
 
+// CDC PLACES: shared by its six categories
+const PLACES_INFO: Omit<MeasureInfo, 'summary'> = {
+  howMade:
+    "From CDC PLACES. CDC asks a sample of adults across the country about their health in a phone survey (BRFSS), then uses a statistical model, based on the age, sex, race and ethnicity, and education of each county's residents and on county poverty, to estimate the share of adults in each county. Values are age-adjusted, so counties with older or younger populations can be compared fairly.",
+  caveats: [
+    'Modeled estimates, not counts of people in the county. Small counties lean most on the model.',
+    'Because the model uses demographics, these measures partly track demographic measures (such as poverty) by construction, so some of a correlation with them is built in.',
+    'People report their own health in the survey, so conditions that are often undiagnosed are undercounted.',
+    "Some states are missing for some measures because they didn't ask that survey question that year.",
+  ],
+  sourceUrl: 'https://www.cdc.gov/places/',
+  tags: ['survey'],
+};
+
+// CDC/ATSDR Social Vulnerability Index: shared by its two categories
+const SVI_INFO: Omit<MeasureInfo, 'summary'> = {
+  howMade:
+    "From the CDC/ATSDR Social Vulnerability Index 2022, built from the Census Bureau's American Community Survey (2018–2022 five-year estimates). Indicators are shares of the county's population. The overall and theme scores are percentile ranks among US counties, from 0 (least vulnerable) to 1 (most vulnerable).",
+  caveats: [
+    'Survey estimates have margins of error, which are large in small counties.',
+    'A rank of 0.9 means more vulnerable than 90% of counties, not that 90% of people are vulnerable.',
+  ],
+  sourceUrl: 'https://www.atsdr.cdc.gov/place-health/php/svi/',
+  tags: ['census'],
+};
+
 // Notes shared by every measure in a category. A measure's own caveats are listed before these.
+// Every category in measures.json needs an entry (a test checks), so each measure gets a tag and a
+// "how it was made" note even before its own text is written.
 export const CATEGORY_INFO: Record<string, Omit<MeasureInfo, 'summary'>> = {
-  'Environment: Natural Hazards': {
+  'Health: Chronic conditions': PLACES_INFO,
+  'Health: Overall health': PLACES_INFO,
+  'Health: Disability': PLACES_INFO,
+  Behaviors: PLACES_INFO,
+  'Prevention and care': PLACES_INFO,
+  'Social needs': {
+    ...PLACES_INFO,
+    caveats: [
+      'These questions are newer to the survey and fewer states asked them, so many counties have no value.',
+      ...PLACES_INFO.caveats!,
+    ],
+  },
+  'Health: Cancer (new cases)': {
+    howMade:
+      "From CDC and the National Cancer Institute's U.S. Cancer Statistics: new cancer cases reported to state cancer registries, averaged over five years and age-adjusted, per 100,000 people per year. These are counted diagnoses, not survey estimates.",
+    caveats: [
+      'CDC hides counties with too few cases, to protect privacy and avoid unreliable rates. Those show as no data, not zero, and are mostly small rural counties, so rare cancers are missing for many counties.',
+      'Counts people where they lived when diagnosed, not where they may have been exposed, and many cancers take years or decades to develop.',
+      'More screening finds more cancers, so differences between counties can reflect screening as well as how common cancer is.',
+    ],
+    sourceUrl: 'https://www.cdc.gov/cancer/uscs/',
+    tags: ['counted'],
+  },
+  'Environment: Air quality': {
+    howMade:
+      "From the CDC Environmental Public Health Tracking Network: an EPA model that combines air quality monitors with computer simulations of air pollution, giving an estimate for every county, including those without a monitor. Averaged over three years.",
+    caveats: [
+      'Modeled: least certain far from monitors, which is often in rural areas.',
+      'A county average hides differences within the county, such as near busy roads or industry.',
+    ],
+    sourceUrl: 'https://ephtracking.cdc.gov/',
+    tags: ['modeled'],
+  },
+  'Environment: Wildfire smoke': {
+    howMade:
+      'From the Stanford ECHO lab (Childs et al., 2022): a model that estimates the fine particle pollution (PM2.5) added by wildfire smoke each day, from ground monitors, satellite images of smoke and weather. Averaged here over three years. Please cite the paper when sharing results.',
+    caveats: [
+      'Covers 2021–2023, which includes the 2023 Canadian wildfire smoke that spread over much of the Midwest and East, so eastern counties score higher than they would in a typical decade.',
+      'Only the part of PM2.5 that comes from wildfire smoke, on top of everyday pollution.',
+      'The authors mark this version as preliminary.',
+    ],
+    sourceUrl: 'https://www.stanfordecholab.com/wildfire_smoke',
+    tags: ['modeled'],
+  },
+  'Environment: Toxic releases (TRI)': {
+    howMade:
+      "From EPA's Toxics Release Inventory: the amounts of listed chemicals that facilities report releasing into the air, added up for each county.",
+    caveats: [
+      'Only facilities in certain industries that use more than set amounts of listed chemicals must report. Vehicles, small businesses and farms are not included.',
+      "Pounds don't reflect how toxic each chemical is, or where the wind carries it, including into neighboring counties.",
+    ],
+    sourceUrl: 'https://www.epa.gov/toxics-release-inventory-tri-program',
+    tags: ['reported'],
+  },
+  'Environment: Pesticides': {
+    howMade:
+      "From the USGS Pesticide National Synthesis Project: estimates of pesticides used on farms, built from crop acreage and farm surveys, shown as kilograms applied per square mile of county land.",
+    caveats: [
+      "Estimates of farm use, not measurements of what people breathe, eat or drink. Home, lawn and public use aren't included.",
+      'The 2019 estimates cover about 70 compounds (USGS shortened its list that year), so "all pesticides" means all compounds estimated, not every pesticide used.',
+    ],
+    sourceUrl: 'https://water.usgs.gov/nawqa/pnsp/usage/maps/',
+    tags: ['modeled'],
+  },
+  'Social vulnerability: Overall': SVI_INFO,
+  'Social vulnerability: Indicators': SVI_INFO,
+  'Environment: Natural hazards': {
     howMade:
       "From FEMA's National Risk Index. For most hazards, FEMA counts how often the hazard happened in the county over its historical record and divides by the number of years, so the value is an average per year. Hazards that last a while, like heat waves and drought, are counted in days; short ones, like tornadoes, are counted as events. Wildfire is different: it comes from a model of how likely burning is each year. The length of the record differs by hazard.",
     caveats: [
@@ -57,7 +164,7 @@ export const CATEGORY_INFO: Record<string, Omit<MeasureInfo, 'summary'>> = {
 };
 
 export const MEASURE_INFO: Record<string, MeasureInfo> = {
-  // ---------- Environment: Natural Hazards (FEMA National Risk Index) ----------
+  // ---------- Environment: Natural hazards (FEMA National Risk Index) ----------
   NRI_HEAT_FREQ: {
     summary: 'How often heat waves happen, in days per year.',
     about:
@@ -156,6 +263,7 @@ export function infoFor(measure: Measure, totalCounties: number): ResolvedMeasur
   const own = MEASURE_INFO[measure.id];
   const shared = CATEGORY_INFO[measure.category] ?? {};
   const tags = new Set<MeasureTag>([...(own?.tags ?? shared.tags ?? [])]);
+  if (measure.lower48) tags.add('lower48');
   if (totalCounties > 0 && measure.counties < totalCounties * (1 - MANY_MISSING_SHARE)) tags.add('manyMissing');
   return {
     ...shared,

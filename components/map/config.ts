@@ -38,7 +38,7 @@ export interface Measure {
   id: string; // e.g. CASTHMA or RPL_THEMES; also the property name in counties.geojson
   name: string; // full name, e.g. "Current asthma among adults"
   short: string; // short name for the picker, e.g. "Current Asthma"
-  category: string; // picker group, e.g. "Health Outcomes"
+  category: string; // picker group, e.g. "Health: Chronic conditions"
   role: MeasureRole; // how analyses treat it: outcome, exposure, or covariate
   source: string; // e.g. "CDC PLACES, 2025 release"
   valueType: string; // e.g. "Age-adjusted prevalence"
@@ -52,6 +52,7 @@ export interface Measure {
   max: number;
   p05: number; // 5th percentile across counties
   p95: number; // 95th percentile across counties
+  lower48?: boolean; // no values for Alaska or Hawaii (set by the build)
 }
 
 // Formats a measure's value for display, e.g. "8.6%", "0.05", "450,000 lbs"
@@ -128,6 +129,39 @@ export const ROLE_LABELS: Record<MeasureRole, string> = {
   exposure: 'Exposure',
   covariate: 'Covariate',
 };
+// Group headers in measure pickers read "Outcomes · Health: Cancer (new cases)"
+export const ROLE_GROUP_LABELS: Record<MeasureRole, string> = {
+  outcome: 'Outcomes',
+  exposure: 'Exposures',
+  covariate: 'Covariates',
+};
+const ROLE_ORDER: MeasureRole[] = ['outcome', 'exposure', 'covariate'];
+
+export interface MeasureGroup {
+  label: string; // e.g. "Exposures · Environment: Wildfire smoke"
+  role: MeasureRole;
+  category: string;
+  measures: Measure[];
+}
+
+// Measures grouped by role, then category: preferRole first, then outcomes, exposures and covariates.
+// Categories within a role keep the order they first appear in, which is the order the build writes.
+export function groupMeasures(measures: Measure[], preferRole?: MeasureRole): MeasureGroup[] {
+  const roles = preferRole ? [preferRole, ...ROLE_ORDER.filter((r) => r !== preferRole)] : ROLE_ORDER;
+  const groups: MeasureGroup[] = [];
+  for (const role of roles) {
+    for (const m of measures.filter((x) => x.role === role)) {
+      let group = groups.find((g) => g.role === role && g.category === m.category);
+      if (!group) {
+        group = { label: `${ROLE_GROUP_LABELS[role]} \u00b7 ${m.category}`, role, category: m.category, measures: [] };
+        groups.push(group);
+      }
+      group.measures.push(m);
+    }
+  }
+  return groups;
+}
+
 export const ROLE_COLORS: Record<MeasureRole, string> = {
   outcome: '#0f766e',
   exposure: '#c2410c',

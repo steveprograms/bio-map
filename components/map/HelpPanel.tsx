@@ -4,7 +4,7 @@
 // measures (a searchable list, and a card for each measure), using the map, reading a scan, and methods.
 // Pure React (no map code), so it's easy to unit test.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { ROLE_COLORS, ROLE_LABELS, formatValue, type Measure } from './config';
+import { ROLE_COLORS, ROLE_LABELS, formatValue, groupMeasures, type Measure } from './config';
 import { TAG_DESCRIPTIONS, TAG_LABELS, infoFor, searchText } from './measureInfo';
 
 export type HelpSection = 'measures' | 'map' | 'scans' | 'methods';
@@ -286,7 +286,7 @@ function MeasureList({
   const [query, setQuery] = useState('');
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = measures.filter((m) => words.every((word) => searchText(m).includes(word)));
-  const categories = [...new Set(matches.map((m) => m.category))];
+  const groups = groupMeasures(matches);
 
   return (
     <div>
@@ -299,11 +299,10 @@ function MeasureList({
         onChange={(e) => setQuery(e.target.value)}
         style={{ width: '100%', fontSize: 13, padding: '4px 6px', boxSizing: 'border-box', marginBottom: 6, border: '1px solid #94a3b8', borderRadius: 4, background: 'white' }}      />
       {matches.length === 0 && <div style={muted}>No measures match “{query}”.</div>}
-      {categories.map((category) => (
-        <div key={category}>
-          <div style={sectionHeading}>{category}</div>
-          {matches
-            .filter((m) => m.category === category)
+      {groups.map((group) => (
+        <div key={group.label}>
+          <div style={sectionHeading}>{group.label}</div>
+          {group.measures
             .map((m) => (
               <div key={m.id}>
                 <button type="button" style={{ ...linkButton, padding: '1px 0' }} onClick={() => onOpenMeasure(m.id)}>

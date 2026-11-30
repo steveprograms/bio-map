@@ -74,6 +74,19 @@ function addValue(measureId, fips, value, low = null, high = null) {
 // PLACES roles follow the PLACES category; anything unlisted is treated as a covariate.
 const PLACES_OUTCOME_CATEGORIES = ['Health Outcomes', 'Health Status', 'Disability'];
 
+// Category names shown in the app, so groups read consistently across sources: PLACES's own category
+// names are translated here; other sources set theirs directly below. A PLACES category not listed
+// keeps its own name (and the build warns about it).
+const PLACES_CATEGORY_NAMES = {
+  'Health Outcomes': 'Health: Chronic conditions',
+  'Health Status': 'Health: Overall health',
+  Disability: 'Health: Disability',
+  'Health Risk Behaviors': 'Behaviors',
+  Prevention: 'Prevention and care',
+  'Health-Related Social Needs': 'Social needs',
+};
+const unnamedPlacesCategories = new Set();
+
 // Clearer names for a few PLACES measures whose short names are misleading
 const PLACES_SHORT_NAMES = {
   ACCESS2: 'No Health Insurance (18–64)',
@@ -93,7 +106,7 @@ for (const r of placesRows) {
       id,
       name: r.measure,
       short: PLACES_SHORT_NAMES[id] ?? r.short_question_text,
-      category: r.category,
+      category: PLACES_CATEGORY_NAMES[r.category] ?? (unnamedPlacesCategories.add(r.category), r.category),
       role: PLACES_OUTCOME_CATEGORIES.includes(r.category) ? 'outcome' : 'covariate',
       source: 'CDC PLACES, 2025 release',
       valueType: 'Age-adjusted prevalence',
@@ -151,7 +164,7 @@ for (const [id, short, name] of SVI_THEMES) {
     id,
     name,
     short,
-    category: 'Social Vulnerability: Overall and Themes',
+    category: 'Social vulnerability: Overall',
     role: 'covariate',
     source: SVI_SOURCE,
     valueType: 'Percentile rank among US counties (higher = more vulnerable)',
@@ -168,7 +181,7 @@ for (const [id, short, name] of SVI_INDICATORS) {
     id,
     name,
     short,
-    category: 'Social Vulnerability: Indicators',
+    category: 'Social vulnerability: Indicators',
     role: 'covariate',
     source: SVI_SOURCE,
     valueType: 'Percent, American Community Survey 5-year estimate',
@@ -213,7 +226,7 @@ const triMeasure = (id, short, name, valueType, unit, decimals) =>
     id,
     name,
     short,
-    category: 'Environment: Toxics Release Inventory',
+    category: 'Environment: Toxic releases (TRI)',
     role: 'exposure',
     source: TRI_SOURCE,
     valueType,
@@ -374,7 +387,7 @@ for (const air of AIR_MEASURES) {
   for (const r of highs) highDays.set(airFips(r), (highDays.get(airFips(r)) ?? 0) + (num(r.high_days) ?? 0));
 
   const common = {
-    category: 'Environment: Air Quality',
+    category: 'Environment: Air quality',
     role: 'exposure',
     source: AIR_SOURCE,
     year: 2022,
@@ -450,7 +463,7 @@ for (const [prefix, id, short, name, valueType, unit, decimals, factor] of NRI_H
     id,
     name,
     short,
-    category: 'Environment: Natural Hazards',
+    category: 'Environment: Natural hazards',
     role: 'exposure',
     source: `${NRI_SOURCE} (${nriVersion})`,
     valueType,
@@ -544,7 +557,7 @@ for (const [id, short, name, pattern, sex] of CANCER_SITES) {
     id,
     name,
     short,
-    category: 'Health Outcomes: Cancer Incidence',
+    category: 'Health: Cancer (new cases)',
     role: 'outcome',
     source: `${USCS_SOURCE} (diagnoses through ${uscsPeriod.slice(-4)})`,
     valueType: `Age-adjusted new cases per 100,000 ${sex === 'female' ? 'women' : sex === 'male' ? 'men' : 'people'} per year, ${uscsPeriodLabel} average`,
@@ -813,7 +826,7 @@ const smokeMeasure = (id, short, name, valueType, unit, decimals, values) => {
     id,
     name,
     short,
-    category: 'Environment: Wildfire Smoke',
+    category: 'Environment: Wildfire smoke',
     role: 'exposure',
     source: 'Stanford ECHO lab wildfire smoke PM2.5 (Childs et al.)',
     valueType,
@@ -848,10 +861,15 @@ for (const feature of shapes.features) {
 
 // ---------- Measure summaries for color scales and legends ----------
 
+// Alaska (02) and Hawaii (15) counties; a measure with no value for any of them covers the lower 48 only
+const akHiCounties = [...byCounty.entries()].filter(([fips]) => fips.startsWith('02') || fips.startsWith('15'));
+const lower48Only = (id) => !akHiCounties.some(([, props]) => props[id] != null);
+
 const summarize = ({ values, ...m }) => {
   const sorted = [...values].sort((a, b) => a - b);
   return {
     ...m,
+    lower48: lower48Only(m.id),
     counties: sorted.length,
     min: sorted[0],
     max: sorted.at(-1),
@@ -861,10 +879,13 @@ const summarize = ({ values, ...m }) => {
 };
 
 const all = [...measures.values()].filter((m) => m.values.length > 0);
+// PLACES measures in the order of PLACES_CATEGORY_NAMES (health first), then by name
+const placesCategoryOrder = Object.values(PLACES_CATEGORY_NAMES);
+const placesRank = (category) => (placesCategoryOrder.includes(category) ? placesCategoryOrder.indexOf(category) : 99);
 const placesList = all
   .filter((m) => placesMeasureIds.includes(m.id))
   .map(summarize)
-  .sort((a, b) => a.category.localeCompare(b.category) || a.short.localeCompare(b.short));
+  .sort((a, b) => placesRank(a.category) - placesRank(b.category) || a.short.localeCompare(b.short));
 const triList = all.filter((m) => triMeasureIds.includes(m.id)).map(summarize);
 const airList = all.filter((m) => airMeasureIds.includes(m.id)).map(summarize);
 const nriList = all.filter((m) => nriMeasureIds.includes(m.id)).map(summarize);
@@ -905,6 +926,8 @@ console.log(
 );
 console.log('');
 console.log(`PLACES measures: ${placesList.length} (id, period, counties, 5th-95th percentile)`);
+if (unnamedPlacesCategories.size)
+  console.log(`  WARNING: PLACES categories with no name in PLACES_CATEGORY_NAMES: ${[...unnamedPlacesCategories].join(', ')}`);
 show(placesList);
 console.log('');
 console.log(`TRI measures: ${triList.length}`);
@@ -942,6 +965,8 @@ show(sviList);
 console.log('');
 console.log(`Wrote ${OUT_COUNTIES} (${mb(OUT_COUNTIES)} MB)`);
 console.log(`Wrote ${OUT_MEASURES}`);
+console.log('');
+console.log(`Lower 48 only (no Alaska or Hawaii values): ${measureList.filter((m) => m.lower48).map((m) => m.id).join(', ') || 'none'}`);
 console.log('');
 console.log('Roles by category (check these look right):');
 const roleRows = new Map();
