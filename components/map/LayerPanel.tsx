@@ -45,6 +45,8 @@ interface LayerPanelProps {
   onOpenScan: () => void;
   scanReady: boolean; // false until the county data has loaded
   onOpenHelp?: (topic: HelpTopic) => void; // opens the help panel; without it, no help buttons are shown
+  scatterOpen?: boolean; // the two-measure scatter plot is showing
+  onScatterToggle?: () => void; // shows or hides it; without it, no scatter plot button
 }
 
 const panelStyle: CSSProperties = {
@@ -272,7 +274,17 @@ function SingleLegend({ measures, measureId, onMeasureChange, onOpenHelp }: Laye
   );
 }
 
-function PairLegend({ measures, pair, onPairChange, pairCell, onPairCellChange, pairSummary, onOpenHelp }: LayerPanelProps) {
+function PairLegend({
+  measures,
+  pair,
+  onPairChange,
+  pairCell,
+  onPairCellChange,
+  pairSummary,
+  onOpenHelp,
+  scatterOpen = false,
+  onScatterToggle,
+}: LayerPanelProps) {
   const x = measures.find((m) => m.id === pair.xId);
   const y = measures.find((m) => m.id === pair.yId);
   if (!x || !y) return <div style={legendNote}>Loading measures…</div>;
@@ -364,6 +376,16 @@ function PairLegend({ measures, pair, onPairChange, pairCell, onPairCellChange, 
             {pairSummary.r === null ? 'Correlation: not enough data' : `Rank correlation (Spearman) r = ${pairSummary.r.toFixed(2)}`}
           </div>
           <div>{pairSummary.n.toLocaleString('en-US')} counties have both values</div>
+          {onScatterToggle && (
+            <button
+              type="button"
+              aria-pressed={scatterOpen}
+              onClick={onScatterToggle}
+              style={{ fontSize: 11, margin: '4px 0 2px', padding: '2px 8px', cursor: 'pointer', border: '1px solid #94a3b8', borderRadius: 4, background: 'white' }}
+            >
+              {scatterOpen ? 'Hide scatter plot' : 'Show scatter plot'}
+            </button>
+          )}
           <div style={{ color: '#64748b', marginTop: 2 }}>
             {y.short}: thirds split at {formatValue(pairSummary.yCuts[0], y)} and {formatValue(pairSummary.yCuts[1], y)}
             <br />

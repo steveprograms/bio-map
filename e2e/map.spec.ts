@@ -275,3 +275,24 @@ test('the scan opens help beside it, at the part an ⓘ points to', async ({ pag
   await expect(help).toHaveCount(0);
   await expect(dialog).toBeVisible();
 });
+
+test('the two-measure view shows a scatter plot, and clicking a dot selects its county', async ({ page }) => {
+  await openLoadedMap(page);
+  await page.getByLabel(LAYER_LABELS.health, { exact: true }).check();
+  await page.getByRole('button', { name: COUNTY_MODE_LABELS.pair }).click();
+  await expect(page.getByText(/counties have both values/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Show scatter plot' }).click();
+  const plot = page.getByRole('region', { name: 'Scatter plot' });
+  await expect(plot).toBeVisible();
+  const dots = plot.getByTestId('scatter-dots').locator('circle');
+  expect(await dots.count()).toBeGreaterThan(2000);
+  await expect(plot.getByTestId('scatter-trend')).toBeVisible();
+
+  // Click the first dot: its county is selected
+  await dots.first().click({ force: true });
+  await expect(page.getByRole('region', { name: 'Selected counties' })).toContainText('1 of')
+
+  await plot.getByRole('button', { name: 'Close scatter plot' }).click();
+  await expect(plot).toHaveCount(0);
+});

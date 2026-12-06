@@ -34,6 +34,7 @@ import { triPopupHtml } from './popup';
 import { summarizePair } from './stats';
 import CompareTable from './CompareTable';
 import HelpPanel, { type HelpTopic } from './HelpPanel';
+import ScatterPlot from './ScatterPlot';
 import LayerPanel from './LayerPanel';
 import ScanPanel from './ScanPanel';
 import { focusChoices } from './scan';
@@ -97,6 +98,15 @@ export default function MapView() {
 
   // The help panel: closed (null) or open at a topic, such as one measure's card
   const [helpTopic, setHelpTopic] = useState<HelpTopic | null>(null);
+
+  // The scatter plot in the two-measure view (shown only in that mode)
+  const [scatterOpen, setScatterOpen] = useState(false);
+  // Clicking a dot selects its county, like clicking the map
+  const toggleSelected = (fips: string) =>
+    setSelected((current) => {
+      if (current.includes(fips)) return current.filter((f) => f !== fips);
+      return current.length >= MAX_SELECTED ? current : [...current, fips];
+    });
 
   // Thirds, counts, and correlation for the two-measure map (recomputed when the pair changes)
   const pairSummary = useMemo(
@@ -317,7 +327,21 @@ export default function MapView() {
         }}
         scanReady={countyIndex !== null && measures.length > 0}
         onOpenHelp={setHelpTopic}
+        scatterOpen={scatterOpen}
+        onScatterToggle={() => setScatterOpen((open) => !open)}
       />
+      {countyMode === 'pair' && scatterOpen && countyIndex && pairSummary && fill?.kind === 'pair' && (
+        <ScatterPlot
+          index={countyIndex}
+          x={fill.x}
+          y={fill.y}
+          summary={pairSummary}
+          pairCell={pairCell}
+          selected={selected}
+          onToggleCounty={toggleSelected}
+          onClose={() => setScatterOpen(false)}
+        />
+      )}
       <SelectionPanel
         selected={selected}
         index={countyIndex}
