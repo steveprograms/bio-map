@@ -38,6 +38,8 @@ function renderPanel(
     onOpenScan: () => void;
     scanReady: boolean;
     onOpenHelp: (topic: HelpTopic) => void;
+    scatterOpen: boolean;
+    onScatterToggle: () => void;
   }> = {}
 ) {
   return render(
@@ -57,6 +59,8 @@ function renderPanel(
       onOpenScan={props.onOpenScan ?? (() => {})}
       scanReady={props.scanReady ?? true}
       onOpenHelp={props.onOpenHelp}
+      scatterOpen={props.scatterOpen}
+      onScatterToggle={props.onScatterToggle}
     />
   );
 }
@@ -316,5 +320,24 @@ describe('LayerPanel research tools', () => {
     renderPanel({ visible: { health: true, tri: false } });
     expect(screen.queryByRole('button', { name: 'Help' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^About / })).not.toBeInTheDocument();
+  });
+
+  it('shows or hides the scatter plot in two-measure mode', async () => {
+    const user = userEvent.setup();
+    const onScatterToggle = vi.fn();
+    const base = {
+      visible: { health: true, tri: false },
+      countyMode: 'pair' as const,
+      pair: { xId: 'CSMOKING', yId: 'CASTHMA' },
+      pairSummary: { n: 2, r: 1, xCuts: [15.4, 27.9] as [number, number], yCuts: [10.1, 12.6] as [number, number], counts: [1, 0, 0, 0, 1, 0, 0, 0, 0] },
+      onScatterToggle,
+    };
+    const { unmount } = renderPanel(base);
+    await user.click(screen.getByRole('button', { name: 'Show scatter plot' }));
+    expect(onScatterToggle).toHaveBeenCalledTimes(1);
+    unmount();
+
+    renderPanel({ ...base, scatterOpen: true });
+    expect(screen.getByRole('button', { name: 'Hide scatter plot' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
