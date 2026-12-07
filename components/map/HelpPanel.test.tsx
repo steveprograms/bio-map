@@ -20,7 +20,9 @@ const heat: Measure = {
   counties: 3202,
 };
 const drought: Measure = { ...heat, id: 'NRI_DROUGHT_FREQ', name: 'Drought frequency', short: 'Drought' };
-const measures = [...sampleMeasures, heat, drought];
+// Every real measure now has written details, so this made-up one tests the fallback card
+const unwritten: Measure = { ...sampleMeasures[0], id: 'NOT_YET_WRITTEN', short: 'Unwritten Measure' };
+const measures = [...sampleMeasures, heat, drought, unwritten];
 
 function renderHelp(topic: HelpTopic, overrides: Partial<Parameters<typeof HelpPanel>[0]> = {}) {
   const props = {
@@ -69,8 +71,8 @@ describe('HelpPanel', () => {
   });
 
   it('still shows a card, built from the data, for a measure without written details', () => {
-    renderHelp({ section: 'measures', measureId: 'CASTHMA' });
-    expect(screen.getByRole('heading', { name: 'Current Asthma' })).toBeInTheDocument();
+    renderHelp({ section: 'measures', measureId: 'NOT_YET_WRITTEN' });
+    expect(screen.getByRole('heading', { name: 'Unwritten Measure' })).toBeInTheDocument();
     expect(screen.getByText('Age-adjusted prevalence')).toBeInTheDocument();
   });
 
