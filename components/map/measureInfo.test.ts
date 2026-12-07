@@ -50,10 +50,16 @@ describe('measure details (measureInfo.ts)', () => {
     }
   });
 
-  it('describes every natural hazard measure', () => {
-    const hazards = measures.filter((m) => m.category === 'Environment: Natural hazards');
-    expect(hazards.length).toBeGreaterThan(0);
-    for (const m of hazards) expect(MEASURE_INFO, m.id).toHaveProperty(m.id);
+  it('describes every measure, so a new one needs its help text written', () => {
+    for (const m of measures) expect(MEASURE_INFO, `MEASURE_INFO is missing ${m.id}`).toHaveProperty(m.id);
+  });
+
+  it('does not link a measure to itself or list the same related measure twice', () => {
+    for (const [id, info] of Object.entries(MEASURE_INFO)) {
+      const related = info.related ?? [];
+      expect(related, id).not.toContain(id);
+      expect(new Set(related).size, id).toBe(related.length);
+    }
   });
 });
 
@@ -92,7 +98,8 @@ describe('infoFor', () => {
   });
 
   it('builds a summary from measures.json for a measure without its own entry', () => {
-    const info = infoFor(sampleMeasures[0], 3222);
+    // Every real measure now has an entry, so use a made-up id
+    const info = infoFor({ ...sampleMeasures[0], id: 'NOT_YET_WRITTEN' }, 3222);
     expect(info.written).toBe(false);
     expect(info.summary).toBe('Current asthma among adults. Age-adjusted prevalence.');
   });
