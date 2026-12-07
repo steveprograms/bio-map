@@ -3,9 +3,11 @@
 // The help panel: opens on the right, beside the map (the map stays usable). Four sections:
 // measures (a searchable list, and a card for each measure), using the map, reading a scan, and methods.
 // Pure React (no map code), so it's easy to unit test.
+import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { ROLE_COLORS, ROLE_LABELS, formatValue, groupMeasures, type Measure } from './config';
 import { TAG_DESCRIPTIONS, TAG_LABELS, infoFor, searchText } from './measureInfo';
+import type { MethodsSectionId } from '../methods/MethodsContent';
 
 export type HelpSection = 'measures' | 'map' | 'scans' | 'methods';
 
@@ -358,6 +360,26 @@ function ScanHeading({ anchor, children }: { anchor: ScanHelpAnchor; children: R
 }
 const para: CSSProperties = { margin: '2px 0' };
 
+export const METHODS_PAGE_URL = '/methods';
+
+// A link to the full Methods page (or one of its sections), in a new tab so the map and any scan stay as they are
+function MethodsLink({ section, children }: { section?: MethodsSectionId; children: ReactNode }) {
+  return (
+    <Link
+      href={section ? `${METHODS_PAGE_URL}#${section}` : METHODS_PAGE_URL}
+      target="_blank"
+      rel="noopener"
+      style={{ color: '#1d4ed8', textDecoration: 'underline' }}
+    >
+      {children}
+      {/* The space sits outside the hidden text: accessible names trim each element's text */}{' '}
+      <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+        (opens in a new tab)
+      </span>
+    </Link>
+  );
+}
+
 function ScanHelp({ headingRef }: { headingRef: HeadingRef }) {
   return (
     <div>
@@ -413,7 +435,7 @@ function ScanHelp({ headingRef }: { headingRef: HeadingRef }) {
         A scan runs many tests at once, so some will look strong by chance. q accounts for that (the
         Benjamini–Hochberg method): among all results with q below 0.05, about 5% are expected to be false
         alarms. Smaller is stronger evidence, but with thousands of counties even tiny correlations can get very
-        small q, so look at r too.
+        small q, so look at r too. <MethodsLink section="fdr">More on q</MethodsLink>
       </p>
 
       <ScanHeading anchor="adjust">Adjust for</ScanHeading>
@@ -421,7 +443,8 @@ function ScanHelp({ headingRef }: { headingRef: HeadingRef }) {
         Adjusting removes what chosen covariates explain before comparing (a partial correlation). It helps when
         something else, such as poverty or smoking, drives both measures. The suggested set (poverty, smoking, age
         65 and older) covers common drivers of health differences between counties. Don’t adjust for something
-        the exposure itself causes (a step on the way to the outcome): that can hide a real effect.
+        the exposure itself causes (a step on the way to the outcome): that can hide a real effect.{' '}
+        <MethodsLink section="adjust">Choosing covariates</MethodsLink>
       </p>
 
       <ScanHeading anchor="spatial">Correct for spatial autocorrelation</ScanHeading>
@@ -430,7 +453,8 @@ function ScanHelp({ headingRef }: { headingRef: HeadingRef }) {
         county as independent evidence, which makes q far too small. The correction (Dutilleul’s modified t-test)
         works out an effective number of counties from how alike neighbors are, and uses it for p, q and the
         confidence interval. It’s on by default; it takes a moment to finish, and until then uncorrected results
-        are shown. It’s approximate, so treat q near 0.05 with care.
+        are shown. It’s approximate, so treat q near 0.05 with care.{' '}
+        <MethodsLink section="spatial">How the correction works</MethodsLink>
       </p>
 
       <ScanHeading anchor="cautions">Cautions</ScanHeading>
@@ -447,6 +471,9 @@ function ScanHelp({ headingRef }: { headingRef: HeadingRef }) {
         </li>
         <li>The map of a pair always shows the unadjusted values, even when the scan was adjusted.</li>
       </ul>
+      <p style={{ ...para, marginTop: 8 }}>
+        <MethodsLink>Full methods</MethodsLink>: the data, the statistics and their limitations in detail.
+      </p>
     </div>
   );
 }
@@ -471,6 +498,10 @@ function MethodsHelp({ headingRef }: { headingRef: HeadingRef }) {
         </li>
         <li>Measures come from different years, from 2019 to 2024.</li>
       </ul>
+      <p style={{ ...para, marginTop: 8 }}>
+        The <MethodsLink>Methods page</MethodsLink> explains the data sources, the statistics (correlation, p-values,
+        q, adjusting and the spatial correction) and their limitations in full.
+      </p>
     </div>
   );
 }

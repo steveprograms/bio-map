@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Measure } from './config';
 import HelpPanel, { HELP_SECTION_LABELS, type HelpTopic } from './HelpPanel';
@@ -20,9 +20,7 @@ const heat: Measure = {
   counties: 3202,
 };
 const drought: Measure = { ...heat, id: 'NRI_DROUGHT_FREQ', name: 'Drought frequency', short: 'Drought' };
-// Every real measure now has written details, so this made-up one tests the fallback card
-const unwritten: Measure = { ...sampleMeasures[0], id: 'NOT_YET_WRITTEN', short: 'Unwritten Measure' };
-const measures = [...sampleMeasures, heat, drought, unwritten];
+const measures = [...sampleMeasures, heat, drought];
 
 function renderHelp(topic: HelpTopic, overrides: Partial<Parameters<typeof HelpPanel>[0]> = {}) {
   const props = {
@@ -71,8 +69,8 @@ describe('HelpPanel', () => {
   });
 
   it('still shows a card, built from the data, for a measure without written details', () => {
-    renderHelp({ section: 'measures', measureId: 'NOT_YET_WRITTEN' });
-    expect(screen.getByRole('heading', { name: 'Unwritten Measure' })).toBeInTheDocument();
+    renderHelp({ section: 'measures', measureId: 'CASTHMA' });
+    expect(screen.getByRole('heading', { name: 'Current Asthma' })).toBeInTheDocument();
     expect(screen.getByText('Age-adjusted prevalence')).toBeInTheDocument();
   });
 
@@ -112,6 +110,24 @@ describe('HelpPanel', () => {
     renderHelp({ section: 'scans', anchor: 'q' });
     expect(screen.getByRole('heading', { name: 'Reading a scan' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'q: false discovery rate' })).toHaveFocus();
+  });
+
+  it('links to the full Methods page, and to its sections from Reading a scan, in a new tab', () => {
+    renderHelp({ section: 'methods' });
+    const methodsLink = screen.getByRole('link', { name: /^Methods page\s*\(opens in a new tab\)$/ });
+    expect(methodsLink).toHaveAttribute('href', '/methods');
+    expect(methodsLink).toHaveAttribute('target', '_blank');
+    cleanup();
+
+    renderHelp({ section: 'scans' });
+    expect(screen.getByRole('link', { name: /^How the correction works\s*\(opens in a new tab\)$/ })).toHaveAttribute(
+      'href',
+      '/methods#spatial'
+    );
+    expect(screen.getByRole('link', { name: /^Choosing covariates\s*\(opens in a new tab\)$/ })).toHaveAttribute(
+      'href',
+      '/methods#adjust'
+    );
   });
 
   it('links from Using the map to Reading a scan', async () => {
