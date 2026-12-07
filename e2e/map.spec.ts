@@ -296,3 +296,17 @@ test('the two-measure view shows a scatter plot, and clicking a dot selects its 
   await plot.getByRole('button', { name: 'Close scatter plot' }).click();
   await expect(plot).toHaveCount(0);
 });
+
+test('the Methods page loads, its contents jump to sections, and it links back to the map', async ({ page }) => {
+  await page.goto('/methods');
+  await expect(page).toHaveTitle(/Methods/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Methods' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Data sources' })).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Spatial autocorrelation' }).click();
+  await expect(page).toHaveURL(/\/methods#spatial$/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Spatial autocorrelation' })).toBeInViewport();
+
+  await page.getByRole('link', { name: '← Back to the map' }).click();
+  await expect(page.getByTestId('map')).toHaveAttribute('data-loaded', 'true', { timeout: 30_000 });
+});
